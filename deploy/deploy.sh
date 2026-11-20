@@ -41,6 +41,10 @@ echo "→ Setting permissions..."
 chmod -R 775 "$BACKEND_DIR/storage"
 chmod -R 775 "$BACKEND_DIR/bootstrap/cache"
 
+# 5. Generate XML sitemap
+echo "→ Generating sitemap.xml..."
+php artisan sitemap:generate --path="$PUBLIC_HTML/sitemap.xml" 2>/dev/null || true
+
 echo ""
 echo "=== Deployment complete! ==="
 echo ""

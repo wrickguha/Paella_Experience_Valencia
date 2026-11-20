@@ -72,6 +72,7 @@ Route::post('/contact', [ContactController::class, 'store']);
 Route::get('/blog', [BlogController::class, 'index']);
 Route::get('/blog/categories', [BlogController::class, 'categories']);
 Route::get('/blog/{slug}', [BlogController::class, 'show']);
+Route::get('/sitemap.xml', [BlogController::class, 'sitemap']);
 
 // Community, Language, Activities & Leads
 Route::get('/activities', [ActivityController::class, 'index']);

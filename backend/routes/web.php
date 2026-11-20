@@ -50,6 +50,9 @@ Route::get('/video/{path}', function ($path) {
     ]);
 })->where('path', '.*');
 
+// Dynamic sitemap fallback
+Route::get('/sitemap.xml', [\App\Http\Controllers\API\BlogController::class, 'sitemap']);
+
 Route::get('/', function () {
     $frontendEntry = public_path('frontend/index.html');
 

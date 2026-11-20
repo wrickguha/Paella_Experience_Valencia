@@ -1,0 +1,18 @@
+# robots.txt for https://speakeasyvalencia.com/
+# SpeakEasy Valencia - Authentic Paella Cooking & Language Exchange Experiences
+
+User-agent: *
+Allow: /
+
+# Disallow private, authentication, and transactional routes
+Disallow: /login
+Disallow: /register
+Disallow: /profile
+Disallow: /payment
+Disallow: /payment/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /api/
+
+# Sitemap location
+Sitemap: https://speakeasyvalencia.com/sitemap.xml

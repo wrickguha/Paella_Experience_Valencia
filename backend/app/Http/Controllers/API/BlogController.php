@@ -199,4 +199,62 @@ class BlogController extends Controller
             ],
         ]);
     }
+
+    /**
+     * GET /api/sitemap.xml or /sitemap.xml
+     * Dynamically generate XML sitemap of all public pages and published posts.
+     */
+    public function sitemap(): \Illuminate\Http\Response
+    {
+        $baseUrl = 'https://speakeasyvalencia.com';
+        $today = date('Y-m-d');
+
+        $staticRoutes = [
+            ['path' => '/', 'priority' => '1.0', 'changefreq' => 'weekly', 'lastmod' => $today],
+            ['path' => '/experience', 'priority' => '0.9', 'changefreq' => 'weekly', 'lastmod' => $today],
+            ['path' => '/booking', 'priority' => '0.9', 'changefreq' => 'daily', 'lastmod' => $today],
+            ['path' => '/about', 'priority' => '0.8', 'changefreq' => 'monthly', 'lastmod' => $today],
+            ['path' => '/testimonials', 'priority' => '0.7', 'changefreq' => 'weekly', 'lastmod' => $today],
+            ['path' => '/blog', 'priority' => '0.8', 'changefreq' => 'daily', 'lastmod' => $today],
+            ['path' => '/language-tests', 'priority' => '0.8', 'changefreq' => 'monthly', 'lastmod' => $today],
+            ['path' => '/contact', 'priority' => '0.7', 'changefreq' => 'monthly', 'lastmod' => $today],
+            ['path' => '/privacy-policy', 'priority' => '0.3', 'changefreq' => 'yearly', 'lastmod' => $today],
+            ['path' => '/terms-of-service', 'priority' => '0.3', 'changefreq' => 'yearly', 'lastmod' => $today],
+            ['path' => '/cookie-policy', 'priority' => '0.3', 'changefreq' => 'yearly', 'lastmod' => $today],
+        ];
+
+        $posts = BlogPost::published()
+            ->orderBy('updated_at', 'desc')
+            ->get(['slug', 'updated_at', 'published_at']);
+
+        $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+        $xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
+        $xml .= "  <!-- Core Public Pages -->\n";
+
+        foreach ($staticRoutes as $route) {
+            $xml .= "  <url>\n";
+            $xml .= "    <loc>{$baseUrl}{$route['path']}</loc>\n";
+            $xml .= "    <lastmod>{$route['lastmod']}</lastmod>\n";
+            $xml .= "    <changefreq>{$route['changefreq']}</changefreq>\n";
+            $xml .= "    <priority>{$route['priority']}</priority>\n";
+            $xml .= "  </url>\n";
+        }
+
+        $xml .= "\n  <!-- Published Blog Posts -->\n";
+        foreach ($posts as $p) {
+            $date = $p->updated_at ? $p->updated_at->format('Y-m-d') : ($p->published_at ? $p->published_at->format('Y-m-d') : $today);
+            $xml .= "  <url>\n";
+            $xml .= "    <loc>{$baseUrl}/blog/{$p->slug}</loc>\n";
+            $xml .= "    <lastmod>{$date}</lastmod>\n";
+            $xml .= "    <changefreq>monthly</changefreq>\n";
+            $xml .= "    <priority>0.7</priority>\n";
+            $xml .= "  </url>\n";
+        }
+
+        $xml .= "</urlset>\n";
+
+        return response($xml, 200, [
+            'Content-Type' => 'application/xml; charset=utf-8',
+        ]);
+    }
 }
