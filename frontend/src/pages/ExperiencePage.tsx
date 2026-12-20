@@ -7,6 +7,7 @@ import {
   fetchExperienceCategories,
   fetchLocations,
   fetchSettings,
+  isVideoUrl,
   to12Hour,
   type FrontendExperienceCategory,
   type FrontendLocation,
@@ -122,13 +123,17 @@ function ModalLocationDetails({
   const locationSlug = slugFromName(location.name);
   const availability = formatAvailability(location.schedules, location.availability_type);
   const time = formatTime(location.schedules);
-  const fallbackImage = cleanImageUrl(location.hero_image || location.image || location.gallery?.[0] || '');
-  const images = location.gallery && location.gallery.length > 0
-    ? location.gallery.map(cleanImageUrl)
+  const galleryMedia = location.gallery?.map(cleanImageUrl) ?? [];
+  const fallbackImage = cleanImageUrl(
+    location.hero_image || location.image || galleryMedia.find((url) => !isVideoUrl(url)) || ''
+  );
+  const images = galleryMedia.length > 0
+    ? galleryMedia
     : fallbackImage ? [fallbackImage] : [];
   const [currentSlide, setCurrentSlide] = useState(0);
   const [slideDir, setSlideDir] = useState(1);
   const [slideErrors, setSlideErrors] = useState<Record<number, boolean>>({});
+  const currentMedia = images[currentSlide] || '';
 
   const nextSlide = useCallback(() => {
     setSlideDir(1);
@@ -141,10 +146,10 @@ function ModalLocationDetails({
   }, [images.length]);
 
   useEffect(() => {
-    if (images.length <= 1) return;
+    if (images.length <= 1 || isVideoUrl(currentMedia)) return;
     const timer = setInterval(nextSlide, 5000);
     return () => clearInterval(timer);
-  }, [images.length, nextSlide]);
+  }, [currentMedia, images.length, nextSlide]);
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8 h-full items-stretch">
@@ -158,27 +163,51 @@ function ModalLocationDetails({
                 slideErrors[currentSlide] ? (
                   <div key={`err-${currentSlide}`} className="w-full h-full bg-neutral-sand/10 flex flex-col items-center justify-center text-neutral-dark p-4 gap-2 text-center">
                     <span className="text-4xl">📍</span>
-                    <span className="text-xs font-semibold text-neutral-gray uppercase tracking-wider">Image unavailable</span>
+                    <span className="text-xs font-semibold text-neutral-gray uppercase tracking-wider">Media unavailable</span>
                   </div>
                 ) : (
-                  <motion.img
-                    key={currentSlide}
-                    custom={slideDir}
-                    src={images[currentSlide]}
-                    onError={() => setSlideErrors(prev => ({ ...prev, [currentSlide]: true }))}
-                    alt={`${location.name} ${currentSlide + 1}`}
-                    className="absolute inset-0 w-full h-full object-cover"
-                    variants={{
-                      enter: (dir: number) => ({ opacity: 0, x: dir * 60 }),
-                      center: { opacity: 1, x: 0 },
-                      exit: (dir: number) => ({ opacity: 0, x: dir * -60 }),
-                    }}
-                    initial="enter"
-                    animate="center"
-                    exit="exit"
-                    transition={{ duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] }}
-                    loading="lazy"
-                  />
+                  isVideoUrl(currentMedia) ? (
+                    <motion.video
+                      key={currentSlide}
+                      custom={slideDir}
+                      src={currentMedia}
+                      onError={() => setSlideErrors(prev => ({ ...prev, [currentSlide]: true }))}
+                      onEnded={nextSlide}
+                      autoPlay
+                      muted
+                      playsInline
+                      controls
+                      className="absolute inset-0 w-full h-full object-cover"
+                      variants={{
+                        enter: (dir: number) => ({ opacity: 0, x: dir * 60 }),
+                        center: { opacity: 1, x: 0 },
+                        exit: (dir: number) => ({ opacity: 0, x: dir * -60 }),
+                      }}
+                      initial="enter"
+                      animate="center"
+                      exit="exit"
+                      transition={{ duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] }}
+                    />
+                  ) : (
+                    <motion.img
+                      key={currentSlide}
+                      custom={slideDir}
+                      src={currentMedia}
+                      onError={() => setSlideErrors(prev => ({ ...prev, [currentSlide]: true }))}
+                      alt={`${location.name} ${currentSlide + 1}`}
+                      className="absolute inset-0 w-full h-full object-cover"
+                      variants={{
+                        enter: (dir: number) => ({ opacity: 0, x: dir * 60 }),
+                        center: { opacity: 1, x: 0 },
+                        exit: (dir: number) => ({ opacity: 0, x: dir * -60 }),
+                      }}
+                      initial="enter"
+                      animate="center"
+                      exit="exit"
+                      transition={{ duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] }}
+                      loading="lazy"
+                    />
+                  )
                 )
               )}
             </AnimatePresence>
@@ -688,7 +717,8 @@ export default function ExperiencePage() {
                         ) : (
                           <div className="flex flex-col items-center justify-center gap-6 py-4">
                             {filteredLocations.map((loc) => {
-                              const fallbackImage = cleanImageUrl(loc.hero_image || loc.image || loc.gallery?.[0] || '');
+                              const galleryImage = loc.gallery?.map(cleanImageUrl).find((url) => !isVideoUrl(url));
+                              const fallbackImage = cleanImageUrl(loc.hero_image || loc.image || galleryImage || '');
                               return (
                                 <motion.div
                                   key={loc.id}

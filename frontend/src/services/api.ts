@@ -122,6 +122,14 @@ function getFullImageUrl(path: string | null): string {
   return `${baseUrl}${path.startsWith('/') ? '' : '/'}${path}`;
 }
 
+export function isVideoUrl(url: string): boolean {
+  try {
+    return /\.(mp4|mov|webm)$/i.test(new URL(url, window.location.origin).pathname);
+  } catch {
+    return /\.(mp4|mov|webm)(?:$|[?#])/i.test(url);
+  }
+}
+
 // ── Calendar API ───────────────────────────────────────────────────
 /**
  * Fetch all available CalendarEvents for a given month (0-indexed, JS convention).

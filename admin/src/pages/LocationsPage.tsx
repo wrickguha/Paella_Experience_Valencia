@@ -1,7 +1,7 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
-import { Plus, Pencil, Trash2, MapPin, Clock, X, Star, ImagePlus, CalendarDays, Tags } from 'lucide-react';
+import { Plus, Pencil, Trash2, MapPin, Clock, X, Star, ImagePlus, CalendarDays, Tags, Video } from 'lucide-react';
 import { experienceCategoriesApi, locationsApi } from '@/services/api';
 import { formatCurrency } from '@/lib/utils';
 import PageHeader, { Card, Button, Badge, Spinner, EmptyState } from '@/components/ui';
@@ -47,6 +47,21 @@ interface GalleryImage {
   id: number;
   image: string;
   sort_order: number;
+}
+
+interface GalleryPreview {
+  id?: number;
+  url: string;
+  isNew?: boolean;
+  type: 'image' | 'video';
+}
+
+function isVideoFile(file: File): boolean {
+  return /\.(mp4|mov|webm)$/i.test(file.name);
+}
+
+function isVideoUrl(url: string): boolean {
+  return /\.(mp4|mov|webm)(?:$|[?#])/i.test(url);
 }
 
 interface Location {
@@ -118,7 +133,7 @@ export default function LocationsPage({ isTab = false, onRegisterCreate, onRegis
   const [customDates, setCustomDates] = useState<CustomDateEntry[]>([]);
   const [rangeEvent, setRangeEvent] = useState<RangeEventEntry>({ ...EMPTY_RANGE_EVENT });
   const [galleryFiles, setGalleryFiles] = useState<File[]>([]);
-  const [galleryPreviews, setGalleryPreviews] = useState<{ id?: number; url: string; isNew?: boolean }[]>([]);
+  const [galleryPreviews, setGalleryPreviews] = useState<GalleryPreview[]>([]);
   const [removeGalleryIds, setRemoveGalleryIds] = useState<number[]>([]);
   const [categories, setCategories] = useState<ExperienceCategory[]>([]);
   const [categoriesModalOpen, setCategoriesModalOpen] = useState(false);
@@ -128,6 +143,21 @@ export default function LocationsPage({ isTab = false, onRegisterCreate, onRegis
   const [savingCategory, setSavingCategory] = useState(false);
   const [deleteCategoryTarget, setDeleteCategoryTarget] = useState<ExperienceCategory | null>(null);
   const [deletingCategory, setDeletingCategory] = useState(false);
+  const galleryPreviewsRef = useRef(galleryPreviews);
+  galleryPreviewsRef.current = galleryPreviews;
+
+  const releaseGalleryPreviews = useCallback(() => {
+    galleryPreviewsRef.current.forEach((preview) => {
+      if (preview.isNew && preview.url.startsWith('blob:')) {
+        URL.revokeObjectURL(preview.url);
+      }
+    });
+  }, []);
+
+  const closeGalleryModal = useCallback(() => {
+    releaseGalleryPreviews();
+    setModalOpen(false);
+  }, [releaseGalleryPreviews]);
 
   const fetch = useCallback(async () => {
     setLoading(true);
@@ -152,7 +182,8 @@ export default function LocationsPage({ isTab = false, onRegisterCreate, onRegis
 
   useEffect(() => { fetchCategories(); }, [fetchCategories]);
 
-  const openCreate = () => {
+  const openCreate = useCallback(() => {
+    releaseGalleryPreviews();
     setEditing({ ...EMPTY, schedules: [], features: [] });
     setFeatures([]);
     setCustomDates([]);
@@ -161,13 +192,13 @@ export default function LocationsPage({ isTab = false, onRegisterCreate, onRegis
     setGalleryPreviews([]);
     setRemoveGalleryIds([]);
     setModalOpen(true);
-  };
+  }, [releaseGalleryPreviews]);
 
   useEffect(() => {
     if (onRegisterCreate) {
       onRegisterCreate(openCreate);
     }
-  }, [onRegisterCreate]);
+  }, [onRegisterCreate, openCreate]);
 
   const openCategories = () => setCategoriesModalOpen(true);
 
@@ -176,6 +207,7 @@ export default function LocationsPage({ isTab = false, onRegisterCreate, onRegis
   }, [onRegisterManageCategories]);
 
   const openEdit = (loc: Location) => {
+    releaseGalleryPreviews();
     const allSchedules = loc.schedules || [];
     const weeklySchedules = allSchedules
       .filter((s) => !s.date)
@@ -210,7 +242,7 @@ export default function LocationsPage({ isTab = false, onRegisterCreate, onRegis
       : { ...EMPTY_RANGE_EVENT });
     setGalleryFiles([]);
     setGalleryPreviews(
-      (loc.gallery || []).map((g) => ({ id: g.id, url: g.image }))
+      (loc.gallery || []).map((g) => ({ id: g.id, url: g.image, type: isVideoUrl(g.image) ? 'video' : 'image' }))
     );
     setRemoveGalleryIds([]);
     setModalOpen(true);
@@ -249,7 +281,7 @@ export default function LocationsPage({ isTab = false, onRegisterCreate, onRegis
         await locationsApi.create(fd);
         toast.success('Location created successfully!');
       }
-      setModalOpen(false);
+      closeGalleryModal();
       await Promise.all([fetch(), fetchCategories()]);
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Failed to save location';
@@ -430,7 +462,7 @@ export default function LocationsPage({ isTab = false, onRegisterCreate, onRegis
         </Card>
       </motion.div>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing.id ? 'Edit Location' : 'New Location'} size="lg">
+      <Modal open={modalOpen} onClose={closeGalleryModal} title={editing.id ? 'Edit Location' : 'New Location'} size="lg">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormInput label="Name (EN)" value={editing.name_en || ''} onChange={(e) => setEditing({ ...editing, name_en: e.target.value })} />
           <FormInput label="Name (ES)" value={editing.name_es || ''} onChange={(e) => setEditing({ ...editing, name_es: e.target.value })} />
@@ -761,39 +793,63 @@ export default function LocationsPage({ isTab = false, onRegisterCreate, onRegis
             )}
           </div>
 
-          {/* ── Gallery Images ── */}
+          {/* ── Gallery Media ── */}
           <div className="md:col-span-2 border border-gray-200 rounded-lg p-4">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <ImagePlus className="w-4 h-4 text-primary" />
-                <p className="text-sm font-semibold text-neutral-dark">Gallery Images (Slideshow)</p>
+                <p className="text-sm font-semibold text-neutral-dark">Gallery Media (Slideshow)</p>
               </div>
               <label className="text-xs font-medium text-primary hover:text-primary/80 flex items-center gap-1 cursor-pointer">
-                <Plus className="w-3.5 h-3.5" /> Add Images
+                <Plus className="w-3.5 h-3.5" /> Add Media
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/gif,image/webp,image/avif,image/bmp,image/tiff,video/mp4,video/webm,video/quicktime,.mov"
                   multiple
                   className="hidden"
                   onChange={(e) => {
                     const files = Array.from(e.target.files || []);
-                    const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB per image
-                    
-                    const validFiles = files.filter(f => f.size <= MAX_FILE_SIZE);
-                    const invalidFiles = files.filter(f => f.size > MAX_FILE_SIZE);
-                    
-                    if (invalidFiles.length > 0) {
-                      toast.error(`${invalidFiles.length} image(s) exceeded the 5MB size limit and were skipped.`);
+                    const imageExtensions = /\.(jpe?g|png|gif|webp|avif|bmp|tiff?)$/i;
+                    const videoExtensions = /\.(mp4|mov|webm)$/i;
+                    const supportedFiles = files.filter((file) =>
+                      imageExtensions.test(file.name) || videoExtensions.test(file.name)
+                    );
+                    const unsupportedCount = files.length - supportedFiles.length;
+                    if (unsupportedCount > 0) {
+                      toast.error(`${unsupportedCount} unsupported file(s) were skipped. Use common image formats or MP4, MOV, and WebM videos.`);
                     }
 
+                    const oversizedVideos = supportedFiles.filter((file) => isVideoFile(file) && file.size > 30 * 1024 * 1024).length;
+                    const oversizedImages = supportedFiles.filter((file) => !isVideoFile(file) && file.size > 5 * 1024 * 1024).length;
+                    if (oversizedVideos > 0) {
+                      toast.error(`${oversizedVideos} video(s) exceeded the 30MB size limit and were skipped.`);
+                    }
+                    if (oversizedImages > 0) {
+                      toast.error(`${oversizedImages} image(s) exceeded the 5MB size limit and were skipped.`);
+                    }
+
+                    const sizeValidFiles = supportedFiles.filter((file) =>
+                      file.size <= (isVideoFile(file) ? 30 : 5) * 1024 * 1024
+                    );
+                    let queuedSize = galleryFiles.reduce((total, file) => total + file.size, 0);
+                    const validFiles = sizeValidFiles.filter((file) => {
+                      if (queuedSize + file.size > 35 * 1024 * 1024) return false;
+                      queuedSize += file.size;
+                      return true;
+                    });
+                    if (validFiles.length < sizeValidFiles.length) {
+                      toast.error('Some files were skipped because the total upload size cannot exceed 35MB.');
+                    }
                     if (validFiles.length > 0) {
                       setGalleryFiles((prev) => [...prev, ...validFiles]);
-                      validFiles.forEach((file) => {
-                        const reader = new FileReader();
-                        reader.onloadend = () =>
-                          setGalleryPreviews((prev) => [...prev, { url: reader.result as string, isNew: true }]);
-                        reader.readAsDataURL(file);
-                      });
+                      setGalleryPreviews((prev) => [
+                        ...prev,
+                        ...validFiles.map((file) => ({
+                          url: URL.createObjectURL(file),
+                          isNew: true,
+                          type: isVideoFile(file) ? 'video' as const : 'image' as const,
+                        })),
+                      ]);
                     }
                     e.target.value = '';
                   }}
@@ -802,13 +858,22 @@ export default function LocationsPage({ isTab = false, onRegisterCreate, onRegis
             </div>
             {galleryPreviews.length === 0 ? (
               <p className="text-sm text-neutral-gray text-center py-4">
-                No gallery images. Add images to show a slideshow on the website.
+                No gallery media. Add images or videos to show a slideshow on the website.
               </p>
             ) : (
               <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
                 {galleryPreviews.map((img, idx) => (
                   <div key={idx} className="relative group rounded-lg overflow-hidden border border-gray-200">
-                    <img src={img.url} alt="" className="w-full h-24 object-cover" />
+                    {img.type === 'video' ? (
+                      <video src={img.url} className="w-full h-24 object-cover" muted playsInline />
+                    ) : (
+                      <img src={img.url} alt="" className="w-full h-24 object-cover" />
+                    )}
+                    {img.type === 'video' && (
+                      <span className="absolute bottom-1 left-1 rounded bg-black/70 p-1 text-white" aria-label="Video">
+                        <Video className="h-3 w-3" />
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -818,6 +883,7 @@ export default function LocationsPage({ isTab = false, onRegisterCreate, onRegis
                           // Find corresponding new file index
                           const newIdx = galleryPreviews.slice(0, idx).filter((p) => p.isNew).length;
                           setGalleryFiles((prev) => prev.filter((_, i) => i !== newIdx));
+                          if (img.url.startsWith('blob:')) URL.revokeObjectURL(img.url);
                         }
                         setGalleryPreviews((prev) => prev.filter((_, i) => i !== idx));
                       }}
@@ -832,7 +898,7 @@ export default function LocationsPage({ isTab = false, onRegisterCreate, onRegis
           </div>
         </div>
         <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-gray-200">
-          <Button variant="secondary" onClick={() => setModalOpen(false)}>Cancel</Button>
+          <Button variant="secondary" onClick={closeGalleryModal}>Cancel</Button>
           <Button onClick={handleSave} loading={saving}>{editing.id ? 'Update' : 'Create'}</Button>
         </div>
       </Modal>

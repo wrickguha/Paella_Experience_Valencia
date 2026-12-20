@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
-import type { CalendarEvent } from '@/services/api';
+import { isVideoUrl, type CalendarEvent } from '@/services/api';
 
 interface Props {
   events: CalendarEvent[];
@@ -34,10 +34,12 @@ function ImageSlider({ images, alt }: ImageSliderProps) {
   const next = useCallback(() => go((index + 1) % images.length), [go, index, images.length]);
 
   const hasMultiple = images.length > 1;
+  const currentMedia = images[index];
+  const currentIsVideo = isVideoUrl(currentMedia);
 
   // Auto-advance every 5 s; pauses while the user hovers or drags
   useEffect(() => {
-    if (!hasMultiple) return;
+    if (!hasMultiple || currentIsVideo) return;
     const id = setInterval(() => {
       if (!paused.current) {
         setDirection(1);
@@ -45,7 +47,7 @@ function ImageSlider({ images, alt }: ImageSliderProps) {
       }
     }, 5000);
     return () => clearInterval(id);
-  }, [hasMultiple, images.length]);
+  }, [currentIsVideo, hasMultiple, images.length]);
 
   // Swipe handling via drag
   const handleDragEnd = useCallback(
@@ -69,27 +71,54 @@ function ImageSlider({ images, alt }: ImageSliderProps) {
       onMouseLeave={() => { paused.current = false; }}
     >
       <AnimatePresence initial={false} custom={direction} mode="popLayout">
-        <motion.img
-          key={index}
-          custom={direction}
-          variants={variants}
-          initial="enter"
-          animate="center"
-          exit="exit"
-          transition={{ type: 'tween', ease: 'easeInOut', duration: 0.32 }}
-          drag={hasMultiple ? 'x' : false}
-          dragConstraints={{ left: 0, right: 0 }}
-          dragElastic={0.18}
-          onDragEnd={handleDragEnd}
-          src={images[index]}
-          alt={`${alt} — photo ${index + 1}`}
-          className="absolute inset-0 w-full h-full object-cover select-none"
-          style={{ cursor: hasMultiple ? 'grab' : 'default' }}
-          draggable={false}
-          onError={(e) => {
-            e.currentTarget.style.display = 'none';
-          }}
-        />
+        {currentIsVideo ? (
+          <motion.video
+            key={index}
+            custom={direction}
+            variants={variants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ type: 'tween', ease: 'easeInOut', duration: 0.32 }}
+            drag={hasMultiple ? 'x' : false}
+            dragConstraints={{ left: 0, right: 0 }}
+            dragElastic={0.18}
+            onDragEnd={handleDragEnd}
+            src={currentMedia}
+            aria-label={`${alt} — video ${index + 1}`}
+            className="absolute inset-0 w-full h-full object-cover select-none"
+            controls
+            autoPlay
+            muted
+            playsInline
+            onEnded={next}
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
+          />
+        ) : (
+          <motion.img
+            key={index}
+            custom={direction}
+            variants={variants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ type: 'tween', ease: 'easeInOut', duration: 0.32 }}
+            drag={hasMultiple ? 'x' : false}
+            dragConstraints={{ left: 0, right: 0 }}
+            dragElastic={0.18}
+            onDragEnd={handleDragEnd}
+            src={currentMedia}
+            alt={`${alt} — photo ${index + 1}`}
+            className="absolute inset-0 w-full h-full object-cover select-none"
+            style={{ cursor: hasMultiple ? 'grab' : 'default' }}
+            draggable={false}
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
+          />
+        )}
       </AnimatePresence>
 
       {/* Gradient overlay */}

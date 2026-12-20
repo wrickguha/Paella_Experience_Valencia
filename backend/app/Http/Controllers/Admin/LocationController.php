@@ -138,6 +138,8 @@ class LocationController extends Controller
             'availability_type' => 'nullable|in:weekly,custom,range',
             'category_id' => 'required|exists:experience_categories,id',
             'is_active' => 'nullable',
+            'gallery' => 'sometimes|array',
+            'gallery.*' => 'file|mimes:jpg,jpeg,png,gif,webp,avif,bmp,tif,tiff,mp4,mov,webm|max:30720',
         ]);
 
         if (($data['availability_type'] ?? null) === 'range') {
@@ -179,6 +181,8 @@ class LocationController extends Controller
             'availability_type' => 'nullable|in:weekly,custom,range',
             'category_id' => 'required|exists:experience_categories,id',
             'is_active' => 'nullable',
+            'gallery' => 'sometimes|array',
+            'gallery.*' => 'file|mimes:jpg,jpeg,png,gif,webp,avif,bmp,tif,tiff,mp4,mov,webm|max:30720',
         ]);
 
         if (($data['availability_type'] ?? null) === 'range') {
