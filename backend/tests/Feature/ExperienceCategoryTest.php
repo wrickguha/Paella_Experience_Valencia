@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\ExperienceCategory;
 use App\Models\Location;
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -75,5 +76,44 @@ class ExperienceCategoryTest extends TestCase
             ->assertJsonPath('message', 'Reassign this category’s locations before deleting the category.');
 
         $this->assertDatabaseHas('experience_categories', ['id' => $category->id]);
+    }
+
+    public function test_admin_can_change_a_category_icon(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin, 'sanctum');
+
+        $category = ExperienceCategory::create([
+            'name_en' => 'Custom Icon Test',
+            'name_es' => 'Icono personalizado',
+            'slug' => 'custom-icon-test',
+            'sort_order' => 0,
+            'is_active' => true,
+        ]);
+        Setting::create([
+            'key' => 'experience_custom_icon_test_icon',
+            'value' => '🏙️',
+            'group' => 'general',
+        ]);
+
+        $this->putJson("/api/admin/experience-categories/{$category->id}", [
+            'name_en' => 'Custom Icon Test',
+            'name_es' => 'Icono personalizado',
+            'sort_order' => 0,
+            'icon' => '🚋',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.icon', '🚋');
+
+        $this->assertDatabaseHas('settings', [
+            'key' => 'experience_custom_icon_test_icon',
+            'value' => '🚋',
+        ]);
+        $this->getJson('/api/admin/experience-categories')
+            ->assertOk()
+            ->assertJsonFragment([
+                'id' => $category->id,
+                'icon' => '🚋',
+            ]);
     }
 }

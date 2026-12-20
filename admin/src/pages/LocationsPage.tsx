@@ -93,6 +93,7 @@ interface ExperienceCategory {
   id: number;
   name_en: string;
   name_es?: string | null;
+  icon: string;
   sort_order: number;
   locations_count?: number;
 }
@@ -100,6 +101,7 @@ interface ExperienceCategory {
 interface CategoryForm {
   name_en: string;
   name_es: string;
+  icon: string;
   sort_order: string;
 }
 
@@ -139,7 +141,7 @@ export default function LocationsPage({ isTab = false, onRegisterCreate, onRegis
   const [categoriesModalOpen, setCategoriesModalOpen] = useState(false);
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<ExperienceCategory | null>(null);
-  const [categoryForm, setCategoryForm] = useState<CategoryForm>({ name_en: '', name_es: '', sort_order: '0' });
+  const [categoryForm, setCategoryForm] = useState<CategoryForm>({ name_en: '', name_es: '', icon: '📍', sort_order: '0' });
   const [savingCategory, setSavingCategory] = useState(false);
   const [deleteCategoryTarget, setDeleteCategoryTarget] = useState<ExperienceCategory | null>(null);
   const [deletingCategory, setDeletingCategory] = useState(false);
@@ -310,6 +312,7 @@ export default function LocationsPage({ isTab = false, onRegisterCreate, onRegis
     setCategoryForm({
       name_en: category?.name_en ?? '',
       name_es: category?.name_es ?? '',
+      icon: category?.icon ?? '📍',
       sort_order: String(category?.sort_order ?? categories.length),
     });
     setCategoryModalOpen(true);
@@ -326,6 +329,7 @@ export default function LocationsPage({ isTab = false, onRegisterCreate, onRegis
       const payload = {
         name_en: categoryForm.name_en.trim(),
         name_es: categoryForm.name_es.trim(),
+        icon: categoryForm.icon.trim(),
         sort_order: Number(categoryForm.sort_order),
       };
       if (editingCategory) {
@@ -921,7 +925,10 @@ export default function LocationsPage({ isTab = false, onRegisterCreate, onRegis
           {categories.map((category) => (
             <div key={category.id} className="flex items-center justify-between gap-3 py-3">
               <div>
-                <p className="font-medium text-neutral-dark">{category.name_en}</p>
+                <p className="font-medium text-neutral-dark">
+                  <span className="mr-2" aria-hidden="true">{category.icon || '📍'}</span>
+                  {category.name_en}
+                </p>
                 <p className="text-xs text-neutral-gray">
                   {category.name_es || 'No Spanish name'} · {category.locations_count ?? 0} locations
                 </p>
@@ -970,6 +977,12 @@ export default function LocationsPage({ isTab = false, onRegisterCreate, onRegis
             label="Name (ES)"
             value={categoryForm.name_es}
             onChange={(e) => setCategoryForm({ ...categoryForm, name_es: e.target.value })}
+          />
+          <FormInput
+            label="Icon (emoji)"
+            value={categoryForm.icon}
+            onChange={(e) => setCategoryForm({ ...categoryForm, icon: e.target.value })}
+            placeholder="e.g. 🏙️, 🌿, 📍"
           />
           <div className="flex justify-end gap-3">
             <Button variant="secondary" onClick={() => setCategoryModalOpen(false)}>Cancel</Button>
