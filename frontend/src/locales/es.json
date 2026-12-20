@@ -150,6 +150,11 @@
   "testimonials": {
     "title": "Lo que Dicen Nuestros Invitados",
     "subtitle": "Historias reales de viajeros reales",
+    "readMore": "Leer más",
+    "readLess": "Leer menos",
+    "carouselLabel": "Testimonios de invitados",
+    "carousel": "carrusel",
+    "slide": "diapositiva",
     "items": [
       {
         "name": "Sarah y James",
