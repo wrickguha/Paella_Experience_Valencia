@@ -20,6 +20,7 @@ class BlogPost extends Model
         'content_en',
         'content_es',
         'featured_image',
+        'additional_images',
         'author_name',
         'author_avatar',
         'author_role',
@@ -37,6 +38,7 @@ class BlogPost extends Model
         'published_at' => 'datetime',
         'views_count' => 'integer',
         'sort_order' => 'integer',
+        'additional_images' => 'array',
     ];
 
     public function category(): BelongsTo

@@ -34,6 +34,9 @@ class BlogController extends Controller
             'excerpt_es' => $post->excerpt_es,
             'content' => $post->getContent($lang),
             'featured_image' => $this->imageUrl($post->featured_image),
+            'additional_images' => collect($post->additional_images ?? [])
+                ->map(fn ($path) => $this->imageUrl($path))
+                ->values(),
             'author_name' => $post->author_name,
             'author_avatar' => $this->imageUrl($post->author_avatar),
             'author_role' => $post->author_role,

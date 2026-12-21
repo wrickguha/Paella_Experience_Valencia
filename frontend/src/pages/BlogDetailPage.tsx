@@ -12,6 +12,8 @@ import {
   FiEye,
   FiArrowRight,
   FiBookOpen,
+  FiChevronLeft,
+  FiChevronRight,
 } from 'react-icons/fi';
 import { FaTwitter, FaFacebookF, FaWhatsapp } from 'react-icons/fa';
 import { fetchBlogPostBySlug, fetchSettings, type BlogPost } from '@/services/api';
@@ -36,6 +38,7 @@ export default function BlogDetailPage() {
   const activeSettings = { ...globalSettings, ...settings };
 
   const [post, setPost] = useState<BlogPost | null>(null);
+  const [carouselIndex, setCarouselIndex] = useState(0);
   const [related, setRelated] = useState<BlogPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -49,6 +52,7 @@ export default function BlogDetailPage() {
     fetchBlogPostBySlug(slug, lang)
       .then((data) => {
         setPost(data.post);
+        setCarouselIndex(0);
         setRelated(data.related);
       })
       .catch(() => {
@@ -65,6 +69,9 @@ export default function BlogDetailPage() {
 
   const shareUrl = encodeURIComponent(window.location.href);
   const shareTitle = encodeURIComponent(post?.title || '');
+  const articleImages = post
+    ? [post.featured_image, ...(post.additional_images || [])].filter((image): image is string => Boolean(image))
+    : [];
 
   // Render markdown-like content simply and safely
   const renderFormattedContent = (content: string) => {
@@ -341,19 +348,59 @@ export default function BlogDetailPage() {
 
       {/* ── Main Article Body ────────────────────────────────────────── */}
       <article className="container-max px-4 sm:px-6 lg:px-8 py-12 max-w-4xl mx-auto">
-        {/* Featured Image */}
-        {post.featured_image && (
+        {/* Article Image Carousel */}
+        {articleImages.length > 0 && (
           <motion.div
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.6 }}
-            className="mb-12 rounded-3xl overflow-hidden border border-gray-200/80 shadow-card -mt-16 sm:-mt-20 relative z-20 bg-white"
+            className="mb-12 rounded-3xl overflow-hidden border border-gray-200/80 shadow-card -mt-16 sm:-mt-20 relative z-20 bg-white group"
+            role="region"
+            aria-roledescription={lang === 'es' ? 'carrusel' : 'carousel'}
+            aria-label={lang === 'es' ? 'Imágenes del artículo' : 'Article images'}
           >
             <img
-              src={post.featured_image}
-              alt={post.title}
+              src={articleImages[carouselIndex]}
+              alt={`${post.title} - ${carouselIndex + 1}`}
               className="w-full max-h-[550px] object-cover"
             />
+            {articleImages.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setCarouselIndex((index) => (index - 1 + articleImages.length) % articleImages.length)}
+                  aria-label={lang === 'es' ? 'Imagen anterior' : 'Previous image'}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 rounded-full bg-black/50 p-2.5 text-white opacity-100 transition-opacity hover:bg-black/70 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-white sm:opacity-0 sm:group-hover:opacity-100"
+                >
+                  <FiChevronLeft size={24} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCarouselIndex((index) => (index + 1) % articleImages.length)}
+                  aria-label={lang === 'es' ? 'Imagen siguiente' : 'Next image'}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full bg-black/50 p-2.5 text-white opacity-100 transition-opacity hover:bg-black/70 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-white sm:opacity-0 sm:group-hover:opacity-100"
+                >
+                  <FiChevronRight size={24} aria-hidden="true" />
+                </button>
+                <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/45 px-3 py-2">
+                  {articleImages.map((image, index) => (
+                    <button
+                      key={`${image}-${index}`}
+                      type="button"
+                      onClick={() => setCarouselIndex(index)}
+                      aria-label={lang === 'es' ? `Ir a la imagen ${index + 1}` : `Go to image ${index + 1}`}
+                      aria-current={index === carouselIndex ? 'true' : undefined}
+                      className={`h-2.5 rounded-full transition-all ${
+                        index === carouselIndex ? 'w-6 bg-white' : 'w-2.5 bg-white/60 hover:bg-white'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <span className="absolute right-4 bottom-4 rounded-full bg-black/50 px-2.5 py-1 text-xs font-medium text-white">
+                  {carouselIndex + 1} / {articleImages.length}
+                </span>
+              </>
+            )}
           </motion.div>
         )}
 

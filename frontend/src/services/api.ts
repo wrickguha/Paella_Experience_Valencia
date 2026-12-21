@@ -566,6 +566,7 @@ export interface BlogPost {
   excerpt_es?: string;
   content: string;
   featured_image: string | null;
+  additional_images: string[];
   author_name: string;
   author_avatar: string | null;
   author_role: string;
@@ -608,11 +609,16 @@ export async function fetchBlogPosts(params?: {
   const data = res.data.data;
   return {
     featured: data.featured
-      ? { ...data.featured, featured_image: getFullImageUrl(data.featured.featured_image) }
+      ? {
+          ...data.featured,
+          featured_image: getFullImageUrl(data.featured.featured_image),
+          additional_images: (data.featured.additional_images || []).map(getFullImageUrl),
+        }
       : null,
     posts: (data.posts || []).map((p: BlogPost) => ({
       ...p,
       featured_image: getFullImageUrl(p.featured_image),
+      additional_images: (p.additional_images || []).map(getFullImageUrl),
       author_avatar: getFullImageUrl(p.author_avatar),
     })),
     pagination: data.pagination,
@@ -634,11 +640,13 @@ export async function fetchBlogPostBySlug(slug: string, lang = 'en'): Promise<{
     post: {
       ...data.post,
       featured_image: getFullImageUrl(data.post.featured_image),
+      additional_images: (data.post.additional_images || []).map(getFullImageUrl),
       author_avatar: getFullImageUrl(data.post.author_avatar),
     },
     related: (data.related || []).map((p: BlogPost) => ({
       ...p,
       featured_image: getFullImageUrl(p.featured_image),
+      additional_images: (p.additional_images || []).map(getFullImageUrl),
       author_avatar: getFullImageUrl(p.author_avatar),
     })),
   };

@@ -13,6 +13,8 @@ import {
   FiStar,
   FiBookOpen,
   FiX,
+  FiChevronLeft,
+  FiChevronRight,
 } from 'react-icons/fi';
 import {
   fetchBlogPosts,
@@ -88,6 +90,7 @@ export default function BlogPage() {
 
   const [categories, setCategories] = useState<BlogCategory[]>([]);
   const [featuredPost, setFeaturedPost] = useState<BlogPost | null>(null);
+  const [featuredImageIndex, setFeaturedImageIndex] = useState(0);
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -116,6 +119,7 @@ export default function BlogPage() {
     })
       .then((data) => {
         setFeaturedPost(data.featured);
+        setFeaturedImageIndex(0);
         setPosts(data.posts);
       })
       .catch(() => {
@@ -175,6 +179,11 @@ export default function BlogPage() {
   const totalArticleCount = useMemo(() => {
     return categories.reduce((sum, c) => sum + c.posts_count, 0);
   }, [categories]);
+  const featuredImages = featuredPost
+    ? [featuredPost.featured_image, ...(featuredPost.additional_images || [])].filter(
+        (image): image is string => Boolean(image),
+      )
+    : [];
 
   return (
     <div className="bg-bg-main min-h-screen">
@@ -338,25 +347,72 @@ export default function BlogPage() {
                 </span>
               </div>
 
-              <Link
-                to={`/blog/${featuredPost.slug}`}
-                className="group relative block bg-white rounded-3xl overflow-hidden border border-gray-200/80 shadow-card hover:shadow-elevated transition-all duration-500"
-              >
+              <div className="group relative block bg-white rounded-3xl overflow-hidden border border-gray-200/80 shadow-card hover:shadow-elevated transition-all duration-500">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-0">
                   {/* Image side */}
-                  <div className="lg:col-span-7 relative h-72 sm:h-96 lg:h-auto overflow-hidden">
-                    {featuredPost.featured_image ? (
-                      <img
-                        src={featuredPost.featured_image}
-                        alt={featuredPost.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
-                      />
+                  <div
+                    className="lg:col-span-7 relative h-72 sm:h-96 lg:h-auto overflow-hidden"
+                    role="region"
+                    aria-roledescription={lang === 'es' ? 'carrusel' : 'carousel'}
+                    aria-label={lang === 'es' ? 'Imágenes del artículo destacado' : 'Featured article images'}
+                  >
+                    {featuredImages.length > 0 ? (
+                      <Link
+                        to={`/blog/${featuredPost.slug}`}
+                        aria-label={lang === 'es' ? 'Leer artículo destacado' : 'Read featured article'}
+                        className="block h-full"
+                      >
+                        <img
+                          src={featuredImages[featuredImageIndex]}
+                          alt={`${featuredPost.title} - ${featuredImageIndex + 1}`}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
+                        />
+                      </Link>
                     ) : (
                       <div className="w-full h-full bg-primary/10 flex items-center justify-center">
                         <FiBookOpen className="w-16 h-16 text-primary/40" />
                       </div>
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent lg:hidden" />
+                    {featuredImages.length > 1 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFeaturedImageIndex((index) => (index - 1 + featuredImages.length) % featuredImages.length)
+                          }
+                          aria-label={lang === 'es' ? 'Imagen anterior' : 'Previous image'}
+                          className="absolute left-4 top-1/2 -translate-y-1/2 rounded-full bg-black/50 p-2.5 text-white hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white"
+                        >
+                          <FiChevronLeft size={24} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setFeaturedImageIndex((index) => (index + 1) % featuredImages.length)}
+                          aria-label={lang === 'es' ? 'Imagen siguiente' : 'Next image'}
+                          className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full bg-black/50 p-2.5 text-white hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white"
+                        >
+                          <FiChevronRight size={24} aria-hidden="true" />
+                        </button>
+                        <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/45 px-3 py-2">
+                          {featuredImages.map((image, index) => (
+                            <button
+                              key={`${image}-${index}`}
+                              type="button"
+                              onClick={() => setFeaturedImageIndex(index)}
+                              aria-label={lang === 'es' ? `Ir a la imagen ${index + 1}` : `Go to image ${index + 1}`}
+                              aria-current={index === featuredImageIndex ? 'true' : undefined}
+                              className={`h-2.5 rounded-full transition-all ${
+                                index === featuredImageIndex ? 'w-6 bg-white' : 'w-2.5 bg-white/60 hover:bg-white'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <span className="absolute right-4 bottom-4 rounded-full bg-black/50 px-2.5 py-1 text-xs font-medium text-white">
+                          {featuredImageIndex + 1} / {featuredImages.length}
+                        </span>
+                      </>
+                    )}
                     {featuredPost.category && (
                       <span className="absolute top-4 left-4 bg-primary/90 text-white backdrop-blur-md text-xs font-semibold px-3 py-1.5 rounded-full shadow-md">
                         {featuredPost.category.name}
@@ -365,7 +421,10 @@ export default function BlogPage() {
                   </div>
 
                   {/* Text side */}
-                  <div className="lg:col-span-5 p-8 sm:p-10 lg:p-12 flex flex-col justify-between bg-white">
+                  <Link
+                    to={`/blog/${featuredPost.slug}`}
+                    className="lg:col-span-5 p-8 sm:p-10 lg:p-12 flex flex-col justify-between bg-white"
+                  >
                     <div>
                       {/* Category & Meta */}
                       <div className="hidden lg:flex items-center gap-3 text-xs text-neutral-gray mb-4">
@@ -416,9 +475,9 @@ export default function BlogPage() {
                         <FiArrowRight className="w-4 h-4" />
                       </span>
                     </div>
-                  </div>
+                  </Link>
                 </div>
-              </Link>
+              </div>
             </motion.div>
           </div>
         )}

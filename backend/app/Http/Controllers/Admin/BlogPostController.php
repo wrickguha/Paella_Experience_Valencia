@@ -31,6 +31,13 @@ class BlogPostController extends Controller
         return "{$minutes} min read";
     }
 
+    private function deleteStoredImage(?string $path): void
+    {
+        if ($path && !str_starts_with($path, 'http') && !str_starts_with($path, 'gallery/')) {
+            Storage::disk('public')->delete($path);
+        }
+    }
+
     public function index(Request $request): JsonResponse
     {
         $search = trim($request->query('search', ''));
@@ -72,6 +79,8 @@ class BlogPostController extends Controller
                 'category_name' => $p->category?->name_en,
                 'featured_image' => $this->imageUrl($p->featured_image),
                 'raw_image_path' => $p->featured_image,
+                'additional_images' => collect($p->additional_images ?? [])->map(fn ($path) => $this->imageUrl($path))->values(),
+                'raw_additional_images' => $p->additional_images ?? [],
                 'excerpt_en' => $p->excerpt_en,
                 'excerpt_es' => $p->excerpt_es,
                 'content_en' => $p->content_en,
@@ -114,6 +123,8 @@ class BlogPostController extends Controller
                 'category_id' => $p->category_id,
                 'featured_image' => $this->imageUrl($p->featured_image),
                 'raw_image_path' => $p->featured_image,
+                'additional_images' => collect($p->additional_images ?? [])->map(fn ($path) => $this->imageUrl($path))->values(),
+                'raw_additional_images' => $p->additional_images ?? [],
                 'excerpt_en' => $p->excerpt_en,
                 'excerpt_es' => $p->excerpt_es,
                 'content_en' => $p->content_en,
@@ -148,7 +159,12 @@ class BlogPostController extends Controller
             'is_published' => 'nullable',
             'published_at' => 'nullable|date',
             'sort_order' => 'nullable|integer',
+            'additional_images' => 'sometimes|array',
+            'additional_images.*' => 'image|max:5120',
+            'remove_additional_images' => 'sometimes|array',
+            'remove_additional_images.*' => 'string',
         ]);
+        unset($data['additional_images'], $data['remove_additional_images']);
 
         if (empty($data['slug'])) {
             $data['slug'] = Str::slug($data['title_en']);
@@ -181,6 +197,11 @@ class BlogPostController extends Controller
             $data['featured_image'] = $request->file('featured_image')->store('blog', 'public');
         }
 
+        $data['additional_images'] = collect($request->file('additional_images', []))
+            ->map(fn ($file) => $file->store('blog', 'public'))
+            ->values()
+            ->all();
+
         $post = BlogPost::create($data);
 
         return response()->json([
@@ -209,7 +230,12 @@ class BlogPostController extends Controller
             'is_published' => 'nullable',
             'published_at' => 'nullable|date',
             'sort_order' => 'nullable|integer',
+            'additional_images' => 'sometimes|array',
+            'additional_images.*' => 'image|max:5120',
+            'remove_additional_images' => 'sometimes|array',
+            'remove_additional_images.*' => 'string',
         ]);
+        unset($data['additional_images'], $data['remove_additional_images']);
 
         if (!empty($data['slug'])) {
             $data['slug'] = Str::slug($data['slug']);
@@ -237,11 +263,26 @@ class BlogPostController extends Controller
         }
 
         if ($request->hasFile('featured_image')) {
-            if ($post->featured_image && !str_starts_with($post->featured_image, 'http') && !str_starts_with($post->featured_image, 'gallery/')) {
-                Storage::disk('public')->delete($post->featured_image);
-            }
+            $this->deleteStoredImage($post->featured_image);
             $data['featured_image'] = $request->file('featured_image')->store('blog', 'public');
         }
+
+        $additionalImages = $post->additional_images ?? [];
+        $imagesToRemove = $request->input('remove_additional_images', []);
+        foreach ($imagesToRemove as $imagePath) {
+            if (in_array($imagePath, $additionalImages, true)) {
+                $this->deleteStoredImage($imagePath);
+                $additionalImages = array_values(array_filter(
+                    $additionalImages,
+                    fn ($existingPath) => $existingPath !== $imagePath
+                ));
+            }
+        }
+
+        foreach ($request->file('additional_images', []) as $file) {
+            $additionalImages[] = $file->store('blog', 'public');
+        }
+        $data['additional_images'] = $additionalImages;
 
         $post->update($data);
 
@@ -255,8 +296,9 @@ class BlogPostController extends Controller
     {
         $post = BlogPost::findOrFail($id);
 
-        if ($post->featured_image && !str_starts_with($post->featured_image, 'http') && !str_starts_with($post->featured_image, 'gallery/')) {
-            Storage::disk('public')->delete($post->featured_image);
+        $this->deleteStoredImage($post->featured_image);
+        foreach ($post->additional_images ?? [] as $imagePath) {
+            $this->deleteStoredImage($imagePath);
         }
 
         $post->delete();

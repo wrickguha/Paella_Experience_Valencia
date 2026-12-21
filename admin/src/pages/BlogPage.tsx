@@ -47,6 +47,8 @@ interface BlogPost {
   category_name?: string;
   featured_image?: string;
   raw_image_path?: string;
+  additional_images?: string[];
+  raw_additional_images?: string[];
   excerpt_en?: string;
   excerpt_es?: string;
   content_en: string;
@@ -109,6 +111,10 @@ export default function BlogPage() {
   const [editingPost, setEditingPost] = useState<Partial<BlogPost>>(EMPTY_POST);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [additionalImageFiles, setAdditionalImageFiles] = useState<File[]>([]);
+  const [additionalImagePreviews, setAdditionalImagePreviews] = useState<string[]>([]);
+  const [existingAdditionalImages, setExistingAdditionalImages] = useState<{ url: string; path: string }[]>([]);
+  const [removedAdditionalImages, setRemovedAdditionalImages] = useState<string[]>([]);
   const [savingPost, setSavingPost] = useState(false);
   const [deletePostTarget, setDeletePostTarget] = useState<BlogPost | null>(null);
   const [deletingPost, setDeletingPost] = useState(false);
@@ -222,6 +228,10 @@ export default function BlogPage() {
     });
     setImageFile(null);
     setImagePreview(null);
+    setAdditionalImageFiles([]);
+    setAdditionalImagePreviews([]);
+    setExistingAdditionalImages([]);
+    setRemovedAdditionalImages([]);
     setPostModalTab('details');
     setPostModalOpen(true);
   };
@@ -234,6 +244,15 @@ export default function BlogPage() {
     });
     setImageFile(null);
     setImagePreview(post.featured_image || null);
+    setAdditionalImageFiles([]);
+    setAdditionalImagePreviews([]);
+    setExistingAdditionalImages(
+      (post.additional_images || []).map((url, index) => ({
+        url,
+        path: post.raw_additional_images?.[index] || url,
+      })),
+    );
+    setRemovedAdditionalImages([]);
     setPostModalTab('details');
     setPostModalOpen(true);
   };
@@ -247,6 +266,25 @@ export default function BlogPage() {
     } else {
       setImagePreview(null);
     }
+  };
+
+  const handleAdditionalImagesChange = (files: FileList | null) => {
+    if (!files?.length) return;
+    const selectedFiles = Array.from(files);
+    setAdditionalImageFiles((current) => [...current, ...selectedFiles]);
+    Promise.all(
+      selectedFiles.map(
+        (file) =>
+          new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as string);
+            reader.onerror = () => reject(new Error(`Unable to preview ${file.name}`));
+            reader.readAsDataURL(file);
+          }),
+      ),
+    )
+      .then((previews) => setAdditionalImagePreviews((current) => [...current, ...previews]))
+      .catch(() => toast.error('Unable to preview one or more selected images.'));
   };
 
   // Save Post
@@ -288,6 +326,8 @@ export default function BlogPage() {
       if (imageFile) {
         fd.append('featured_image', imageFile);
       }
+      additionalImageFiles.forEach((file) => fd.append('additional_images[]', file));
+      removedAdditionalImages.forEach((path) => fd.append('remove_additional_images[]', path));
 
       if (editingPost.id) {
         await blogPostsApi.update(editingPost.id, fd);
@@ -841,6 +881,63 @@ export default function BlogPage() {
                 preview={imagePreview}
                 onChange={handleImageChange}
               />
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-dark mb-1.5">Additional Article Images</label>
+                <div className="border-2 border-dashed border-gray-200 rounded-lg p-4">
+                  <label className="cursor-pointer inline-flex items-center gap-2 text-sm text-primary font-medium">
+                    <Plus className="w-4 h-4" />
+                    Add images
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => {
+                        handleAdditionalImagesChange(e.target.files);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                  <p className="text-xs text-neutral-gray mt-1">Select multiple images (PNG, JPG, up to 5MB each).</p>
+                  {(existingAdditionalImages.length > 0 || additionalImageFiles.length > 0) && (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
+                      {existingAdditionalImages.map((image, index) => (
+                        <div key={image.path} className="relative">
+                          <img src={image.url} alt={`Article image ${index + 1}`} className="w-full h-24 object-cover rounded-lg" />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRemovedAdditionalImages((current) => [...current, image.path]);
+                              setExistingAdditionalImages((current) => current.filter((_, itemIndex) => itemIndex !== index));
+                            }}
+                            className="absolute top-1 right-1 w-6 h-6 bg-danger text-white rounded-full text-xs"
+                            aria-label="Remove article image"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                      {additionalImagePreviews.map((preview, index) => (
+                        <div key={`${additionalImageFiles[index]?.name}-${index}`} className="relative">
+                          <img src={preview} alt={`New article image ${index + 1}`} className="w-full h-24 object-cover rounded-lg" />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAdditionalImageFiles((current) => current.filter((_, fileIndex) => fileIndex !== index));
+                              setAdditionalImagePreviews((current) => current.filter((_, previewIndex) => previewIndex !== index));
+                            }}
+                            className="absolute top-1 right-1 w-6 h-6 bg-danger text-white rounded-full text-xs"
+                            aria-label="Remove selected image"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <FormInput
